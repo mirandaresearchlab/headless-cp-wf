@@ -2,6 +2,16 @@
 
 This page records the scope of the documentation update.
 
+## Cellpose example: expected nucleus diameter, no minimum size
+
+- `cp-configs-cellpose/2_analysis.cppipe`, RunCellpose: "Specify expected object diameter?" is now Yes, with
+  "Expected object diameter" 60 px. Cellpose scales the image so the nuclei are about 30 px. On 72 control sites
+  of the PALS pilot, this cut fewer nuclei in pieces and made fewer objects with too little DNA.
+- "Minimum size" is now -1 (off). In cellpose 4.0.6, `fill_holes_and_remove_small_masks` removes masks by their
+  position in the label list. After the flow check the labels have gaps, so a minimum size above 0 can remove
+  the wrong masks, including whole nuclei. Remove small objects after CellProfiler instead.
+- `tests/test_cellpose.py`: the round-trip test turns off the expected diameter, because its test disks are 20 px.
+
 ## No warning for an empty Cellpose model folder
 
 - Nextflow warned once for every task: ``Environment variable `CELLPOSE_LOCAL_MODELS_PATH` evaluates to an empty value``.

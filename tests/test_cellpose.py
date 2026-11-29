@@ -308,6 +308,8 @@ def test_loaded_objects_equal_cellpose_objects(tmp_path):
     pipeline = load_pipeline(EXAMPLE / '2_analysis.cppipe')
     cellpose = pipeline.modules()[7]
     assert isinstance(cellpose, RunCellpose)
+    # The example pipeline expects nuclei of about 60 px; these disks are 20 px. Let Cellpose find the size itself.
+    cellpose.specify_diameter.value = False
     work = workspace(tmp_path, METADATA, FILES, image, pipeline)
     cellpose.run(work)
     found = work.object_set.get_objects('NucleiPaired').segmented

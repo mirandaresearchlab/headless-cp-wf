@@ -180,7 +180,7 @@ ImageMath:[module_num:7|svn_version:'Unknown'|variable_revision_number:5|show_wi
     Multiply the image by:1.0
     Measurement:
 
-RunCellpose:[module_num:8|svn_version:'Unknown'|variable_revision_number:8|show_window:False|notes:['Cellpose-SAM (cpsam) nuclei on the illumination-corrected DNA image. It replaces IdentifyPrimaryObjects of cp-configs/2_analysis.cppipe; every other module is the same. Edge nuclei are kept, as before: cells are filtered at the border later. The workflow sets Use GPU at run time (--segmentation cpu or gpu). Validate the masks for each assay.']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+RunCellpose:[module_num:8|svn_version:'Unknown'|variable_revision_number:8|show_window:False|notes:['Cellpose-SAM (cpsam) nuclei on the illumination-corrected DNA image. It replaces IdentifyPrimaryObjects of cp-configs/2_analysis.cppipe; every other module is the same. Expected diameter 60 px: Cellpose scales the image so nuclei are about 30 px, which cuts fewer large nuclei in pieces. Minimum size -1 (off): in cellpose 4.0.6 a minimum size above 0 can remove the wrong masks, including whole nuclei, so small objects are removed after CellProfiler (profile QC). Edge nuclei are kept, as before: cells are filtered at the border later. The workflow sets Use GPU at run time (--segmentation cpu or gpu). Validate the masks for each assay.']|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
     Select the input image:CorrDNA
     Rescale images before running Cellpose:Yes
     Run CellPose in a Docker/Podman container or local python environment:Python
@@ -189,8 +189,8 @@ RunCellpose:[module_num:8|svn_version:'Unknown'|variable_revision_number:8|show_
     Select Cellpose docker image:cellprofiler/runcellpose_no_pretrained:2.3.2
     Select Cellpose docker image:cellprofiler/runcellpose_with_pretrained:3.1.1.2
     Select Cellpose docker image:cellprofiler/runcellpose_with_pretrained:4.0.6
-    Specify expected object diameter?:No
-    Expected object diameter:30
+    Specify expected object diameter?:Yes
+    Expected object diameter:60
     Detection mode:cyto
     Detection mode:cyto
     Detection mode:cyto3
@@ -209,7 +209,7 @@ RunCellpose:[module_num:8|svn_version:'Unknown'|variable_revision_number:8|show_
     GPU memory share for each worker:0.1
     Stitch Threshold:0.0
     Use 3D:No
-    Minimum size:15
+    Minimum size:-1
     Use Omnipose for mask reconstruction:No
     Invert images:No
     Remove objects that are touching the edge?:No
