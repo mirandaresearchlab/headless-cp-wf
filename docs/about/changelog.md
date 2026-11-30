@@ -2,6 +2,21 @@
 
 This page records the scope of the documentation update.
 
+## Run in a container
+
+- New profiles `docker`, `apptainer` and `singularity` (issue #30). Add one to `local` or `berzelius`,
+  for example `-profile local,docker`. Every task then runs in the image `ghcr.io/mirandaresearchlab/headless-cp-wf:1.0.0`,
+  with CellProfiler, Cellpose-SAM, the Cellpose-SAM model and the Python packages. You install only Nextflow and a container program.
+- The image is private on ghcr.io. Users log in one time with a GitHub token (`read:packages`).
+  See [choose a profile](../usage.md#choose-a-profile) and [examples for different computers](../usage.md#examples-for-different-computers).
+- The image has exactly the packages of the validated `cp-headless` environment (`container/conda-linux-64.lock`, `container/requirements.txt`).
+- With `--segmentation gpu`, only SEGMENT gets the GPU (`--gpus all` or `--nv`). Rootless Docker works without extra options.
+- `run.json` records the container program and the image.
+- The Berzelius scripts take `ENGINE=apptainer`. See [Run in the container](../how-to/run-on-hpc.md#run-in-the-container).
+- A run without a container profile and without CellProfiler stops at the start with a message.
+- Without a container profile, nothing changes: runs, results and `-resume` work as before.
+- Maintainers: see [Update the container image](contributing.md#update-the-container-image).
+
 ## No warning for an empty Cellpose model folder
 
 - Nextflow warned once for every task: ``Environment variable `CELLPOSE_LOCAL_MODELS_PATH` evaluates to an empty value``.

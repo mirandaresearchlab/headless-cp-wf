@@ -82,6 +82,8 @@ The workflow follows the nf-core layout:
 | `bin/` | Python scripts that the processes run. `cp_inputs.py` is the shared input library |
 | `plugins/` | The SaveLabelMasks CellProfiler module |
 | `scripts/` | Berzelius run scripts |
+| `container/` | The container image: `Dockerfile` and the two lock files with the exact package versions |
+| `.github/workflows/` | GitHub checks: documentation, pre-commit, tests, and the container image (`container.yml`) |
 | `tests/` | Unit tests and `make_fixture.py` |
 
 Python functions use NumPy-style docstrings. The processes stage `bin/` and `plugins/` as inputs,
@@ -143,6 +145,54 @@ the measurements: the other tests and a real run on the tutorial images do that.
 | `test_command_writes_only_the_parquet_table` | The `plate` command writes `<plate>.parquet` and deletes its temporary CSV |
 
 Run only these tests with `python -m pytest -q tests/test_merge.py -k "parquet or check"`.
+
+## Update the container image
+
+The profiles `docker`, `apptainer` and `singularity` run every task in one image.
+`process.container` in `conf/base.config` names the image, for example `ghcr.io/mirandaresearchlab/headless-cp-wf:1.0.0`.
+`container/Dockerfile` builds it. It installs exactly the packages in two lock files:
+
+| File | Content |
+|---|---|
+| `container/conda-linux-64.lock` | Every conda package of the `cp-headless` environment, with version and checksum |
+| `container/requirements.txt` | Every pip package of the same environment (Cellpose-SAM and PyTorch) |
+
+The lock files come from an environment that passed the tests. Do not edit them by hand.
+To change the software:
+
+1. Change `environment.yml`. Update the `cp-headless` environment and run the tests in it (`python -m pytest -q tests`).
+2. Write the two lock files from that environment. Nextflow is not in the image, so the first command removes it:
+
+    ```bash
+    env=/path/to/envs/cp-headless
+    conda list -p "$env" --explicit --md5 | grep -v '/nextflow-' > container/conda-linux-64.lock
+    { echo '--extra-index-url https://download.pytorch.org/whl/cu121'
+      conda list -p "$env" | awk '$NF == "pypi" {print $1 "==" $2}'; } > container/requirements.txt
+    ```
+
+3. Give the image a new tag in `conf/base.config`, for example `1.0.0` to `1.1.0`.
+4. Open a pull request. The `container` check builds the image on a GitHub computer. Then it runs the CellProfiler tests
+   and the stub run of the whole workflow (`-profile local,docker`) in the image.
+5. Merge. On the default branch, the same check publishes the image to the GitHub container registry (ghcr.io).
+
+The check never replaces a published tag: results made with a tag always keep the same software.
+If `container/` changes and the tag stays the same, the check fails with a message.
+Each run writes the image name to `run.json` (`container`), so a result always shows its software.
+
+!!! note "The image is private"
+    The package on ghcr.io stays private. Users log in one time with a token (see [installation](../getting-started/installation.md#a-use-the-container)).
+    After the first publish, check who can download it: the organization page, then **Packages**, `headless-cp-wf`,
+    **Package settings**, **Manage access**. Select **Inherit access from source repository**, so that everyone
+    who can read the repository can download the image. Do not change the visibility to public.
+
+To run the tests in the image on your computer (here with Apptainer):
+
+```bash
+apptainer exec docker://ghcr.io/mirandaresearchlab/headless-cp-wf:1.0.0 python -m pytest -q tests
+STUB_PROFILE=local,apptainer python -m pytest -q tests/test_workflow_stub.py
+```
+
+The second command needs Nextflow, Java, NumPy, tifffile and pytest on the computer.
 
 ## Validation status
 

@@ -44,7 +44,7 @@ workflow {
         output.mkdirs()
         output.resolve('run.json').text = groovy.json.JsonOutput.prettyPrint(
             groovy.json.JsonOutput.toJson(
-                [session_id: workflow.sessionId.toString(), project: output.name, input: sheet.toString(), configs: configRoot.toString(), nextflow: nextflow.version.toString(), command: workflow.commandLine]
+                [session_id: workflow.sessionId.toString(), project: output.name, input: sheet.toString(), configs: configRoot.toString(), nextflow: nextflow.version.toString(), container_engine: workflow.containerEngine, container: workflow.containerEngine ? workflow.container : null, command: workflow.commandLine]
             )
         )
     }
@@ -85,6 +85,10 @@ def checkParameters() {
     }
     if (params.project && !(params.project.toString() ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) {
         error('--project may contain letters, digits, dots, underscores and hyphens')
+    }
+    // Without a software profile, the tasks use the CellProfiler of the shell that starts Nextflow.
+    if (!workflow.containerEngine && !workflow.stubRun && !System.getenv('PATH').tokenize(':').any { dir -> new File(dir, 'cellprofiler').canExecute() }) {
+        error('CellProfiler not found. Add a software profile, for example -profile local,docker or -profile local,apptainer, or activate the cp-headless conda environment.')
     }
     if (!params.outdir) {
         error('--outdir must name a folder')

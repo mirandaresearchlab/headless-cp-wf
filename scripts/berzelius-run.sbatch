@@ -13,6 +13,8 @@
 # PROJ, CP_ENV and CONFIGS (the folder with the two .cppipe files, default cp-configs) can be set
 # in the environment to override the defaults below. For Cellpose-SAM on a GPU, for example:
 #   CONFIGS=$PWD/cp-configs-cellpose sbatch -A <account> scripts/berzelius-run.sbatch <samplesheet.csv> <project> 9 --segmentation gpu
+# ENGINE=apptainer runs every task in the workflow's container, not in the conda environment
+# (CP_ENV then needs only Nextflow). See docs/how-to/run-on-hpc.md.
 # The head job stops after 72 hours. Submit the same command again to continue (-resume).
 #SBATCH -p berzelius-cpu
 #SBATCH -n 1
@@ -46,6 +48,8 @@ module load Miniforge3/25.3.1-0
 eval "$(conda shell.bash hook)"
 conda activate "$CP_ENV"
 export NXF_HOME="$PROJ/.nextflow"
+# ENGINE=apptainer: one copy of the container image for all runs.
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$PROJ/containers}"
 # Keep the Nextflow driver small: it only submits and watches jobs.
 export NXF_OPTS='-Xms512m -Xmx4g'
 
@@ -58,7 +62,7 @@ cd "$launch"
 
 echo "Job $SLURM_JOB_ID: account $SLURM_JOB_ACCOUNT, samplesheet $samplesheet, batch_size $batch_size, project $project"
 
-nextflow run "$repo" -profile berzelius -resume \
+nextflow run "$repo" -profile "berzelius${ENGINE:+,$ENGINE}" -resume \
     --input "$samplesheet" \
     --configs "${CONFIGS:-$repo/cp-configs}" \
     --outdir "$PROJ/runs" --project "$project" \

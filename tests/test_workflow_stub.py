@@ -34,6 +34,8 @@ pytestmark = pytest.mark.skipif(not shutil.which('nextflow') or not shutil.which
 # Plate P1 has 3 image sets and P2 has 2. With --batch_size 2: P1 has 2 batches, P2 has 1.
 PLATES = {'P1': [('A02', 1), ('A02', 2), ('B03', 1)], 'P2': [('A02', 1), ('C04', 1)]}
 BATCH_SIZE = 2
+# STUB_PROFILE=local,docker (or local,apptainer) runs the stubs in the container (container.yml).
+PROFILE = os.environ.get('STUB_PROFILE', 'local')
 # SEGMENT on CPUs, one task per group of 2 batches.
 CELLPOSE = ('--segmentation', 'cpu', '--segmentation_batches', '2', '--segmentation_workers', '1')
 
@@ -64,7 +66,7 @@ def run_stub(folder, configs, *extra, fail=False):
     if not sheet.exists():
         sheet = samplesheet(folder, configs)
     command = [
-        'nextflow', '-q', 'run', str(ROOT), '-profile', 'local', '-stub',
+        'nextflow', '-q', 'run', str(ROOT), '-profile', PROFILE, '-stub',
         '--input', str(sheet), '--configs', str(configs), '--outdir', str(folder / 'out'),
         '--project', 'stubtest', '--batch_size', str(BATCH_SIZE), '--total_cpus', '2', '--task_memory', '1 GB',
         *extra,

@@ -63,11 +63,11 @@ Give the folder with `--configs <folder>`. On Berzelius, see [Before you start](
 
 ## Start a local run
 
-This is an unexecuted recipe for your data. Replace `samplesheet.csv` with your samplesheet.
-Activate `cp-headless` first and run from the repository root.
+Run from the repository root. Replace `samplesheet.csv` with your samplesheet.
+This command uses Docker for the software:
 
 ```bash
-nextflow run . -profile local \
+nextflow run . -profile local,docker \
   --input samplesheet.csv --configs cp-configs \
   --outdir results --project screen01 \
   --nf_work_dir work-screen01
@@ -77,15 +77,139 @@ Expected results go to `results/projects/screen01/`.
 If another session owns that project name, Nextflow warns and uses its session ID instead.
 Always use the output path printed at startup.
 
-| Profile | Execution | Environment |
-|---|---|---|
-| `local` | Runs jobs on this machine within the shared CPU and memory budget | Activated `cp-headless` |
-| `berzelius` | Submits jobs to Slurm | Activated environment accessible on compute nodes |
+## Choose a profile
+
+The profile has two parts, with a comma between them: where the tasks run, and where the software comes from.
+For example, `-profile local,docker` runs the tasks on this computer, in the Docker container.
+
+| Where the tasks run | Use it for |
+|---|---|
+| `local` | This computer. The tasks share `--total_cpus` and `--total_memory` |
+| `berzelius` | Slurm jobs on the Berzelius cluster. See [Run on Berzelius](how-to/run-on-hpc.md) |
+
+| Where the software comes from | What the computer needs |
+|---|---|
+| `docker` | Docker. Rootless Docker also works: the profile finds it and changes the user settings for it |
+| `apptainer` | Apptainer. Most HPC clusters have it |
+| `singularity` | SingularityCE or Singularity 3, on older clusters |
+| None of these | The activated `cp-headless` conda environment (see [installation](getting-started/installation.md)) |
+
+With `docker`, `apptainer` or `singularity`, every task runs in the same container image:
+`ghcr.io/mirandaresearchlab/headless-cp-wf:1.0.0`.
+The image has the same software as `environment.yml`: CellProfiler 4.2.8.1, Cellpose-SAM (cellpose 4.0.6 with PyTorch 2.5.1)
+and the Cellpose-SAM model. So you do not install CellProfiler, and the versions are the same on every computer.
+The image is private. Log in one time first: see [installation](getting-started/installation.md#a-use-the-container).
+The first run downloads the image (about 8 GB). Later runs use the saved copy.
+With `--segmentation gpu`, the profile gives the GPU to the SEGMENT tasks only. You do not add a GPU option.
 
 Always select a profile. Without one, profile-specific resource limits, reports, and retries do not apply.
 Use single-dash Nextflow options such as `-profile` and `-resume`.
 Use double-dash workflow parameters such as `--input` and `--batch_size`.
 All workflow parameters appear in the [generated reference](reference/parameters.md).
+
+## Examples for different computers
+
+All examples use the same inputs. Only the profile and the resources change.
+Results always go to `<outdir>/projects/<project>/`.
+
+### A laptop or workstation with Docker
+
+Give the cores and the memory that the run can use:
+
+```bash
+nextflow run . -profile local,docker \
+  --input samplesheet.csv --configs cp-configs \
+  --outdir results --project screen01 \
+  --total_cpus 8 --total_memory '32 GB'
+```
+
+Each task uses one core and `--task_memory` (default 6 GB). So 8 cores and 32 GB run 5 tasks at the same time.
+The same command works on a server with rootless Docker.
+
+### A workstation with an NVIDIA GPU, for Cellpose-SAM
+
+Add `--segmentation gpu`. The computer needs the NVIDIA driver and the NVIDIA Container Toolkit for Docker:
+
+```bash
+nextflow run . -profile local,docker \
+  --input samplesheet.csv --configs cp-configs-cellpose \
+  --outdir results --project screen01 \
+  --total_cpus 16 --total_memory '64 GB' \
+  --segmentation gpu
+```
+
+Only one SEGMENT task at a time uses the GPU. The measurements (ANALYSIS) use the CPUs.
+
+### An HPC cluster with Slurm and Apptainer
+
+Write a small configuration file for your cluster, for example `my-cluster.config`.
+Ask your cluster support for the partition names and your account:
+
+```groovy
+process {
+    executor = 'slurm'
+    queue = '<cpu partition>'
+    clusterOptions = '--account=<account>'
+    resourceLimits = [cpus: 64, memory: '256 GB', time: '72h']
+
+    // Only for --segmentation gpu: SEGMENT goes to the GPU partition with one GPU.
+    withName: SEGMENT {
+        queue = '<gpu partition>'
+        clusterOptions = '--account=<account> --gpus=1'
+    }
+}
+executor {
+    queueSize = 50
+}
+```
+
+Then start Nextflow in a small batch job or a `screen` session on the login node, as your cluster allows:
+
+```bash
+export NXF_APPTAINER_CACHEDIR=/<shared folder>/containers
+nextflow run . -profile apptainer -c my-cluster.config \
+  --input samplesheet.csv --configs cp-configs \
+  --outdir /<shared folder>/results --project screen01 \
+  --nf_work_dir /<shared folder>/work-screen01
+```
+
+- `NXF_APPTAINER_CACHEDIR` keeps one copy of the image (one file, about 8 GB) for all runs. Use a folder with space, not your home folder.
+- The work folder and the results must be on storage that the compute nodes can read.
+- `-profile apptainer` without `local`: your file sets the executor. Use `singularity` if your cluster has Singularity.
+
+### A cluster without internet on the compute nodes
+
+Nextflow downloads the image on the computer where Nextflow runs. If that computer has no internet either,
+download the image on a computer that has internet, and copy the file to the cluster.
+Log in on that computer first (see [installation](getting-started/installation.md#a-use-the-container)):
+
+```bash
+apptainer pull headless-cp-wf-1.0.0.sif docker://ghcr.io/mirandaresearchlab/headless-cp-wf:1.0.0
+```
+
+Then add this line to your configuration file (`my-cluster.config`), with the full path of the file:
+
+```groovy
+process.container = '/<shared folder>/headless-cp-wf-1.0.0.sif'
+```
+
+### The Berzelius cluster
+
+Use the scripts in `scripts/` with `ENGINE=apptainer`. See [Run on Berzelius](how-to/run-on-hpc.md#run-in-the-container).
+
+### Without a container
+
+Activate the `cp-headless` conda environment (see [installation](getting-started/installation.md)) and use only the first part of the profile:
+
+```bash
+conda activate cp-headless
+nextflow run . -profile local \
+  --input samplesheet.csv --configs cp-configs \
+  --outdir results --project screen01
+```
+
+If you forget both the container profile and the conda environment, the run stops at the start with this message:
+`CellProfiler not found. Add a software profile, for example -profile local,docker or -profile local,apptainer, or activate the cp-headless conda environment.`
 
 ## Segment only
 

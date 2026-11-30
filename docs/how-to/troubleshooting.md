@@ -19,6 +19,11 @@ Do not delete work files while investigating a failure.
 | Symptom or error | Likely cause | Action |
 |---|---|---|
 | `nextflow`, `python`, or `cellprofiler` not found | Missing tool or inactive environment | Follow [installation](../getting-started/installation.md). Activate `cp-headless` before launching. |
+| `CellProfiler not found. Add a software profile ...` | No container profile and no active `cp-headless` environment | Add `docker`, `apptainer` or `singularity` to the profile, for example `-profile local,docker`. Or activate `cp-headless`. |
+| `unauthorized`, `denied` or `401` when Nextflow downloads the image | You did not log in to ghcr.io, the token expired, or you cannot read the repository | Log in again (see [installation](../getting-started/installation.md#a-use-the-container)). Ask a maintainer for access to the repository. |
+| Nextflow stops while it downloads (pulls) the image | No internet on the Nextflow computer, or no space in the image folder | Check internet access and free space in `NXF_APPTAINER_CACHEDIR`. On a computer without internet, use a `.sif` file: see [examples](../usage.md#a-cluster-without-internet-on-the-compute-nodes). |
+| `docker: permission denied` or `Cannot connect to the Docker daemon` | Docker does not run, or your user may not use it | Run `docker run --rm hello-world`. Ask the administrator of the computer to give you Docker access. |
+| `could not select device driver "" with capabilities: [[gpu]]` | Docker cannot use the GPU | Install the NVIDIA Container Toolkit, or use `--segmentation cpu`. |
 | Java version or startup error | Nextflow sees an incompatible Java | Check the launcher's Java. Set `NXF_JAVA_HOME` to a supported installation if needed. |
 | `Require cellprofiler=4.2.8.1` | Different CellProfiler version | Recreate the environment from `environment.yml`. Check both CellProfiler package versions. |
 | Conda cannot solve the environment | Package availability, platform, channel, or network problem | Save the complete solver error. Check the supported platform and channels. Do not silently relax pinned versions. |
