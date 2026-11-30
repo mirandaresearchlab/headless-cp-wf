@@ -21,8 +21,8 @@ permissions:
 jobs:
   # The input, output, merge and segmentation-task tests need only NumPy, tifffile, pyarrow and pytest.
   # test_segmentation.py, test_cellpose.py and test_adaptive_window.py need CellProfiler and Java
-  # (Python 3.9 conda environment), so they run locally through pre-commit instead
-  # (scripts/test-cellprofiler.sh).
+  # (Python 3.9 conda environment), so they run locally through pre-commit (scripts/test-cellprofiler.sh)
+  # and in the container image (container.yml).
   unit:
     runs-on: ubuntu-latest
     steps:

@@ -10,8 +10,7 @@
 # SHEET samplesheet CSV with one row per image file (see docs/reference/file-formats.md) (required)
 # OUT   folder for the results, one sub-folder per plate (required)
 # The other settings below can be set in the same way, for example MAX_JOBS=96.
-# NF_ARGS extra Nextflow options for every plate, for example NF_ARGS="--segmentation gpu --segmentation_workers 8"
-#         With CONFIGS=<folder with RunCellpose pipelines>, this runs Cellpose-SAM on the GPU partition.
+# ENGINE=apptainer runs every task in the workflow's container, not in the conda environment.
 #
 # To continue after a stop (a failure or the 72-hour limit), submit the same command again.
 # The script skips plates that have a DONE file. The plate that stopped continues with -resume.
@@ -32,7 +31,8 @@ SHEET="$(realpath "$SHEET")"
 PROJ="${PROJ:-/proj/berzelius-2025-380/users/$USER}"
 REPO="${REPO:-$SLURM_SUBMIT_DIR}"                       # the workflow (main.nf)
 CONFIGS="${CONFIGS:-$REPO/cp-configs}"                  # 1_illumination.cppipe and 2_analysis.cppipe
-CP_ENV="${CP_ENV:-$PROJ/envs/cp-headless}"              # conda environment with CellProfiler and Nextflow
+CP_ENV="${CP_ENV:-$PROJ/envs/cp-headless}"              # conda environment with Nextflow (and CellProfiler, without ENGINE)
+ENGINE="${ENGINE:-}"                                    # empty (conda) or apptainer
 QUOTA_DIR="${QUOTA_DIR:-${PROJ%/users/*}}"              # the project storage, for nscquota
 if [[ ! -f "$REPO/main.nf" ]]; then
     echo "Submit from the repository folder (the folder with main.nf)." >&2
@@ -101,6 +101,8 @@ module load Miniforge3/25.3.1-0
 eval "$(conda shell.bash hook)"
 conda activate "$CP_ENV"
 export NXF_HOME="$PROJ/.nextflow"
+# ENGINE=apptainer: one copy of the container image for all runs.
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$PROJ/containers}"
 export NXF_OPTS='-Xms512m -Xmx4g'
 
 if [[ $# -gt 0 ]]; then
@@ -144,7 +146,7 @@ for plate in "${plates[@]}"; do
 
     # Each plate has its own launch folder, so -resume continues the session of this plate only.
     cd "$dir/launch"
-    if ! nextflow run "$REPO" -profile berzelius -resume \
+    if ! nextflow run "$REPO" -profile "berzelius${ENGINE:+,$ENGINE}" -resume \
         --input "$dir/input/samplesheet.csv" --configs "$CONFIGS" \
         --outdir "$dir" --project "$plate" \
         --nf_work_dir "$dir/work" \

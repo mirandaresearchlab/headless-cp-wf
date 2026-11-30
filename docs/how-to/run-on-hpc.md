@@ -60,6 +60,7 @@ export PROJ=/proj/<project>/users/$USER
 ## Set up once
 
 Do these steps one time. They create a conda environment with CellProfiler and Nextflow.
+To run the tasks in the container instead, see [Run in the container](#run-in-the-container).
 
 1. Start an interactive session with 4 cores (on the login node):
 
@@ -115,6 +116,47 @@ Do these steps one time. They create a conda environment with CellProfiler and N
     Nextflow is a Java program. It does not use Python, so it does not conflict with CellProfiler's Python 3.9.
     The workflow tasks use the `cellprofiler` and `python` commands of the environment that starts Nextflow.
     One environment makes sure that both are available.
+
+## Run in the container
+
+All three scripts can run every task in the container image of the workflow, with Apptainer.
+Then the tasks do not use the CellProfiler of the conda environment.
+
+The image is private. Log in one time on the login node, with your GitHub user name and a token
+that has the permission `read:packages` (see [installation](../getting-started/installation.md#a-use-the-container)):
+
+```bash
+apptainer registry login -u <github-user> docker://ghcr.io
+```
+
+Then set `ENGINE=apptainer` in front of the script:
+
+```bash
+ENGINE=apptainer sbatch -A <account> scripts/berzelius-run.sbatch /proj/<project>/users/$USER/samplesheet.csv screen01 9
+```
+
+The same works for the other scripts:
+
+```bash
+ENGINE=apptainer bash scripts/berzelius-interactive.sh <samplesheet.csv> <project>
+ENGINE=apptainer SHEET=<samplesheet.csv> OUT=<results> sbatch -A <account> scripts/berzelius-run-plates.sbatch
+```
+
+- The first run downloads the image to `$PROJ/containers`: one file of about 8 GB. Later runs use this file.
+- The image has the Cellpose-SAM model. You do not need `--cellpose_models`.
+- With `--segmentation gpu`, the SEGMENT tasks see the GPU. The profile adds the Apptainer option `--nv` for them.
+- The head job still runs Nextflow from the conda environment in `CP_ENV` (default `cp-headless`).
+
+!!! tip "Fewer files in your project"
+    The `cp-headless` environment has about 59,000 files. The image is one file.
+    The project quota on Berzelius counts files, so the container saves quota.
+    For container runs only, an environment with only Nextflow is enough.
+    This setup was not run:
+
+    ```bash
+    mamba create -y -p /proj/<project>/users/$USER/envs/nextflow -c conda-forge -c bioconda "nextflow>=25.10.4"
+    CP_ENV=/proj/<project>/users/$USER/envs/nextflow ENGINE=apptainer sbatch -A <account> scripts/berzelius-run.sbatch ...
+    ```
 
 ## Test in an interactive session
 
@@ -280,7 +322,7 @@ CONFIGS=$PWD/cp-configs-cellpose sbatch -A <account> scripts/berzelius-run.sbatc
 
 `CONFIGS` is the folder with your two pipeline files. The default is `cp-configs`.
 The first SEGMENT task downloads the Cellpose-SAM model (1.2 GB) to `~/.cellpose/models`.
-To use a copy that you already have, add `--cellpose_models <folder>`.
+To use a copy that you already have, add `--cellpose_models <folder>`. With `ENGINE=apptainer`, the model is in the image.
 
 Measured on one A100 (40 GB), with 96 image sets of 2500 × 2500 pixels from a dense plate:
 

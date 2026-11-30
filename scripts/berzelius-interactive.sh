@@ -16,6 +16,7 @@
 # PROJ, CP_ENV and CONFIGS (the folder with the two .cppipe files, default cp-configs) can be set
 # in the environment to override the defaults below. For Cellpose-SAM on the CPU, for example:
 #   CONFIGS=$PWD/cp-configs-cellpose bash scripts/berzelius-interactive.sh <samplesheet.csv> <project> 1 --segmentation cpu
+# ENGINE=apptainer runs every task in the workflow's container, not in the conda environment.
 # The conda environment must exist first: see docs/how-to/run-on-hpc.md, "Set up once".
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,6 +48,8 @@ module load Miniforge3/25.3.1-0
 eval "$(conda shell.bash hook)"
 conda activate "$CP_ENV"
 export NXF_HOME="$PROJ/.nextflow"
+# ENGINE=apptainer: one copy of the container image for all runs.
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$PROJ/containers}"
 
 # Each project starts Nextflow from its own folder. Nextflow resumes the last session of the
 # folder it starts in, so a shared folder would mix the results of different projects.
@@ -57,7 +60,7 @@ cd "$launch"
 
 echo "Job $SLURM_JOB_ID: $cores cores, $total_memory, samplesheet $samplesheet, batch_size $batch_size, project $project"
 
-nextflow run "$repo" -profile local -resume \
+nextflow run "$repo" -profile "local${ENGINE:+,$ENGINE}" -resume \
     --input "$samplesheet" \
     --configs "${CONFIGS:-$repo/cp-configs}" \
     --outdir "$PROJ/runs" --project "$project" \
